@@ -1,4 +1,4 @@
-const CACHE = 'assistant-quotidien-v4';
+const CACHE = 'assistant-quotidien-v5';
 const ROOT = new URL('./', self.registration.scope);
 const APP_FILES = [ROOT.href, new URL('index.html', ROOT).href, new URL('manifest.webmanifest', ROOT).href, new URL('icon.svg', ROOT).href, new URL('daily-bridge.js', ROOT).href];
 
