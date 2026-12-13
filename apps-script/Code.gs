@@ -16,29 +16,41 @@ function installDailyBriefing() {
   ScriptApp.newTrigger('generateDailyBriefing')
     .timeBased().everyDays(1).atHour(6).nearMinute(30).inTimezone(TZ).create();
   generateDailyBriefing();
-  console.log('Bilan quotidien configuré. L’exécution est planifiée autour de 6 h 30.');
+  console.log('Bilan quotidien configuré autour de 6 h 30.');
 }
 
 function generateDailyBriefing() {
   const now = new Date();
-  const start = new Date(Utilities.formatDate(now, TZ, 'yyyy/MM/dd') + ' 00:00:00');
+  const day = Utilities.formatDate(now, TZ, 'yyyy-MM-dd');
+  const start = new Date(day + 'T00:00:00+01:00');
   const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
-  const cal = CalendarApp.getDefaultCalendar();
-  const events = cal.getEvents(start, end).map(e => ({
-    title: e.getTitle() || 'Événement sans titre',
-    start: Utilities.formatDate(e.getStartTime(), TZ, 'HH:mm'),
-    end: Utilities.formatDate(e.getEndTime(), TZ, 'HH:mm'),
-    allDay: e.isAllDayEvent()
+  const cal = Calendar.Events.list('primary', {
+    timeMin: start.toISOString(), timeMax: end.toISOString(),
+    singleEvents: true, orderBy: 'startTime', maxResults: 250, timeZone: TZ
+  });
+  const events = (cal.items || []).map(e => ({
+    title: e.summary || 'Événement sans titre',
+    start: e.start.date ? '' : formatTime_(e.start.dateTime),
+    end: e.end.date ? '' : formatTime_(e.end.dateTime),
+    allDay: !!e.start.date
   }));
-  const threads = GmailApp.search('in:inbox newer_than:3d -in:spam -in:trash', 0, 20);
-  const mails = threads.flatMap(t => t.getMessages().slice(-1).map(m => {
-    const subject = m.getSubject() || '(sans objet)';
+  const list = Gmail.Users.Messages.list('me', {
+    q: 'in:inbox newer_than:3d -in:spam -in:trash', maxResults: 20
+  });
+  const mails = (list.messages || []).map(item => {
+    const m = Gmail.Users.Messages.get('me', item.id, {
+      format: 'metadata', metadataHeaders: ['From', 'Subject', 'Date']
+    });
+    const h = Object.fromEntries((m.payload.headers || []).map(x => [x.name.toLowerCase(), x.value]));
+    const subject = h.subject || '(sans objet)';
+    const unread = (m.labelIds || []).includes('UNREAD');
     const urgent = /urgent|urgence|échéance|date limite|expir|à signer|paiement|réparation/i.test(subject);
     return {
-      subject, sender: m.getFrom(), date: Utilities.formatDate(m.getDate(), TZ, 'dd/MM HH:mm'),
-      unread: m.isUnread(), priority: urgent ? 'urgent' : (m.isUnread() ? 'à traiter' : 'à lire plus tard')
+      subject, sender: h.from || 'expéditeur inconnu',
+      date: Utilities.formatDate(new Date(Number(m.internalDate)), TZ, 'dd/MM HH:mm'),
+      unread, priority: urgent ? 'urgent' : (unread ? 'à traiter' : 'à lire plus tard')
     };
-  })).slice(0, 20);
+  });
   const report = {
     generatedAt: Utilities.formatDate(now, TZ, "yyyy-MM-dd'T'HH:mm:ss"),
     date: Utilities.formatDate(now, TZ, 'EEEE d MMMM'),
@@ -54,15 +66,18 @@ function generateDailyBriefing() {
   return report;
 }
 
+function formatTime_(value) {
+  return Utilities.formatDate(new Date(value), TZ, 'HH:mm');
+}
+
 function doGet(e) {
-  const props = PropertiesService.getScriptProperties();
-  const expected = props.getProperty(PROP_KEY);
+  const expected = PropertiesService.getScriptProperties().getProperty(PROP_KEY);
   const given = String(e && e.parameter && e.parameter.key || '');
   if (!expected || !given || !constantTimeEqual_(expected, given)) {
     return ContentService.createTextOutput('{"error":"unauthorized"}')
       .setMimeType(ContentService.MimeType.JSON);
   }
-  let report = props.getProperty(PROP_REPORT);
+  let report = PropertiesService.getScriptProperties().getProperty(PROP_REPORT);
   if (!report) report = JSON.stringify(generateDailyBriefing());
   const callback = String(e.parameter.callback || '');
   if (callback) {
