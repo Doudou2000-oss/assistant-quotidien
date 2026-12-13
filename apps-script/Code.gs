@@ -55,12 +55,7 @@ function generateDailyBriefing() {
     generatedAt: Utilities.formatDate(now, TZ, "yyyy-MM-dd'T'HH:mm:ss"),
     date: Utilities.formatDate(now, TZ, 'EEEE d MMMM'),
     events, mails,
-    renovation: [
-      'Placo signalé en cours dans les deux chambres et le futur bureau ; avancement à confirmer.',
-      'Réception des fenêtres des deux chambres à confirmer.',
-      'Futur bureau : l’ouverture vers la salle de bain est nécessaire avant finition.',
-      'Restent à traiter : salle de bain, cuisine, salon, sas et toilettes.'
-    ]
+    renovation: ['Suivi maison à compléter dans l’application.']
   };
   PropertiesService.getScriptProperties().setProperty(PROP_REPORT, JSON.stringify(report));
   return report;
