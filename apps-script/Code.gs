@@ -35,7 +35,7 @@ function generateDailyBriefing() {
     allDay: !!e.start.date
   }));
   const list = Gmail.Users.Messages.list('me', {
-    q: 'in:inbox newer_than:3d -in:spam -in:trash', maxResults: 20
+    labelIds: ['INBOX'], maxResults: 20
   });
   const mails = (list.messages || []).map(item => {
     const m = Gmail.Users.Messages.get('me', item.id, {
